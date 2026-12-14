@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}</style>
+<title>Yangi yil sudokusi</title>
+<meta name="claude:search" content="Yangi yil uslubidagi Sudoku o'yini: klassik 9x9, mini 4x4, 6x6 va diagonal turlari bor. Raqam o'rniga bayram belgilarini qo'yish mumkin. Qor yog'adi, to'ldirgan sari archa chiroqlari yonadi, yechganda salyut.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lobster&family=Nunito:wght@600;800&display=swap">
+<style>
+/* Layout: sarlavha, turlar, archa, taxta, panel. Bitta ko'rinish: qishki tun */
+:root{
+  color-scheme:dark;
+  --tun:#0b1a33; --tun2:#152c52; --qor:#f7fbff; --siyoh:#12233f; --chiziq:#bfd0e6;
+  --qizil:#c81e3a; --archa:#12734d; --oltin:#ffcb47; --yaqin:#e2ecfa; --bir:#c5dbfa; --diag:#fff2cc; --xato:#ffd9de;
+  --head:"Lobster","Segoe Script",cursive; --matn:"Nunito",system-ui,sans-serif;
+}
+body{background:linear-gradient(var(--tun),var(--tun2)) fixed,var(--tun);color:var(--qor);font-family:var(--matn);font-weight:600;min-height:100vh;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#qorlar{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+main{max-width:460px;margin:0 auto;padding-block:14px 28px;display:flex;flex-direction:column;gap:12px}
+#girlyanda{display:flex;justify-content:space-between;border-top:2px solid #4d668f;padding:0 4px}
+#girlyanda i{width:11px;height:16px;margin-top:-1px;border-radius:40% 40% 50% 50%;background:var(--c);box-shadow:0 0 10px var(--c);animation:milt 1.6s ease-in-out infinite alternate}
+@keyframes milt{to{opacity:.35;box-shadow:none}}
+header{text-align:center}
+h1{margin:0;font:400 40px/1.2 var(--head);color:var(--oltin);text-wrap:balance}
+#sanoq{margin:2px 0 0;font-size:14px;opacity:.85}
+.turlar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{font:800 15px var(--matn);border:2px solid #47628c;border-radius:999px;background:transparent;color:var(--qor);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--oltin)}
+button:focus-visible{outline:3px solid var(--oltin);outline-offset:2px}
+button[aria-pressed="true"]{background:var(--qizil);border-color:var(--qizil)}
+.holat{display:flex;align-items:center;gap:14px}
+#archa{width:76px;flex:none}
+#archa .chiroq{fill:#31534a}
+#archa .chiroq.yondi{fill:var(--c);filter:drop-shadow(0 0 3px var(--c))}
+#yulduz{fill:#55658a}
+#yulduz.yondi{fill:var(--oltin);filter:drop-shadow(0 0 6px var(--oltin))}
+.holat div{min-width:0}
+#qoida{margin:0 0 4px;font-size:14px;opacity:.85}
+#xabar{margin:0;min-height:2.8em;font-size:15px;font-weight:800}
+#xabar.xato{color:#ff8a9b}
+#xabar.yutuq{color:var(--oltin);font:400 24px var(--head)}
+#taxta{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));background:var(--qor);border:4px solid var(--qizil);border-radius:10px;overflow:hidden}
+#taxta input{width:100%;min-width:0;aspect-ratio:1;box-sizing:border-box;border:0;border-right:1px solid var(--chiziq);border-bottom:1px solid var(--chiziq);
+  border-radius:0;padding:0;margin:0;text-align:center;background:transparent;color:var(--archa);font:800 var(--shrift) var(--matn);caret-color:transparent;cursor:pointer}
+#taxta input.asl{color:var(--siyoh)}
+#taxta input.ong{border-right:2.5px solid var(--siyoh)}
+#taxta input.past{border-bottom:2.5px solid var(--siyoh)}
+#taxta input.chet{border-right:0}
+#taxta input.tag{border-bottom:0}
+#taxta input.diag{background:var(--diag)}
+#taxta input.yaqin{background:var(--yaqin)}
+#taxta input.bir{background:var(--bir)}
+#taxta input.xato{background:var(--xato);color:var(--qizil)}
+#taxta input.tanlangan{box-shadow:inset 0 0 0 3px var(--qizil)}
+#raqamlar{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:4px}
+#raqamlar button{min-width:0;padding:10px 0;border-radius:10px;background:var(--qor);border-color:var(--qor);color:var(--siyoh);font-size:18px}
+.amal{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#taxta.belgili input.asl{background-image:radial-gradient(circle at 50% 92%,var(--siyoh) 0 2.5px,transparent 3px)}
+</style>
+<canvas id="qorlar" aria-hidden="true"></canvas>
+<main>
+  <div id="girlyanda" aria-hidden="true"></div>
+  <header><h1>Yangi yil sudokusi</h1><p id="sanoq"></p></header>
+  <nav class="turlar" id="turlar" aria-label="Sudoku turi"></nav>
+  <div class="holat">
+    <svg id="archa" viewBox="0 0 100 130" aria-hidden="true">
+      <rect x="43" y="108" width="14" height="18" fill="#7a4a2b"/>
+      <path d="M50 14 L78 52 H64 L86 82 H70 L94 112 H6 L30 82 H14 L36 52 H22 Z" fill="#12734d"/>
+      <path id="yulduz" d="M50 0 l4 9 10 1 -7 7 2 10 -9 -5 -9 5 2 -10 -7 -7 10 -1z"/>
+      <g id="chiroqlar"></g>
+    </svg>
+    <div><p id="qoida"></p><p id="xabar" role="status"></p></div>
+  </div>
+  <div id="taxta" aria-label="Sudoku taxtasi"></div>
+  <div id="raqamlar"></div>
+  <div class="amal">
+    <button id="ochir">O'chirish</button>
+    <button id="maslahat">🎅 Maslahat</button>
+    <button id="yangi">Yangi taxta</button>
+    <button id="qayta">Qayta boshlash</button>
+  </div>
+  <div class="amal">
+    <button id="belgi" aria-pressed="false">🎄 Bayram belgilari</button>
+    <button id="qorTugma" aria-pressed="true">❄️ Qor</button>
+  </div>
+</main>
+<script>
+const TURLAR = {
+  klassik:  { nom: "Klassik 9×9",  n: 9, bq: 3, bu: 3, diag: false, soni: 34, qoida: "Qator, ustun va 3×3 blokda takrorlanmasin." },
+  mini:     { nom: "Mini 4×4",     n: 4, bq: 2, bu: 2, diag: false, soni: 7,  qoida: "Qator, ustun va 2×2 blokda takrorlanmasin." },
+  olti:     { nom: "6×6",          n: 6, bq: 2, bu: 3, diag: false, soni: 16, qoida: "Qator, ustun va 2×3 blokda takrorlanmasin." },
+  diagonal: { nom: "Diagonal ✕",   n: 9, bq: 3, bu: 3, diag: true,  soni: 34, qoida: "Klassik qoida va ikkala sariq diagonalda ham takrorlanmasin." }
+};
+const BELGILAR = ["🎄","🎅","🎁","⭐","⛄","🔔","🍊","🦌","🕯️"];
+const RANGLAR = ["#ff5d6c","#ffcb47","#58c7ff","#7ee08a"];
+// Topshiriqdagi boshlang'ich taxta (birinchi klassik o'yin)
+const TOPSHIRIQ = "530070000600195000098000060800060003400803001700020006060000280000419005000080079".split("").map(Number);
+
+const $ = id => document.getElementById(id);
+let tur = "klassik", cfg, qoshnilar, asl, taxta, yechim, tanlangan = 0, belgili = false, kataklar = [];
+
+// Har bir katak uchun u bilan bir xil bo'lishi mumkin bo'lmagan kataklar
+function qoshniTuz(c) {
+  const n = c.n;
+  return Array.from({ length: n * n }, (_, a) => {
+    const aq = Math.floor(a / n), au = a % n, r = [];
+    for (let b = 0; b < n * n; b++) {
+      if (a === b) continue;
+      const q = Math.floor(b / n), u = b % n;
+      const blok = Math.floor(q / c.bq) === Math.floor(aq / c.bq) && Math.floor(u / c.bu) === Math.floor(au / c.bu);
+      const d1 = c.diag && aq === au && q === u;
+      const d2 = c.diag && aq + au === n - 1 && q + u === n - 1;
+      if (q === aq || u === au || blok || d1 || d2) r.push(b);
+    }
+    return r;
+  });
+}
+
+const aralash = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+// Backtracking: yechimlar sonini "chegara"gacha sanaydi. Varianti eng kam katakdan boshlaydi
+function yech(t, chegara, tasodifiy, qadam = { n: 0 }) {
+  if (++qadam.n > 20000) return chegara;           // juda uzoq qidirsa, to'xtaydi
+  let eng = -1, variant = null;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i]) continue;
+    const band = new Set(qoshnilar[i].map(j => t[j]));
+    const v = [];
+    for (let x = 1; x <= cfg.n; x++) if (!band.has(x)) v.push(x);
+    if (!variant || v.length < variant.length) { eng = i; variant = v; }
+    if (v.length < 2) break;
+  }
+  if (eng < 0) { if (!yechim) yechim = t.slice(); return 1; }
+  let soni = 0;
+  for (const x of (tasodifiy ? aralash(variant) : variant)) {
+    t[eng] = x;
+    soni += yech(t, chegara - soni, tasodifiy, qadam);
+    t[eng] = 0;
+    if (soni >= chegara) break;
+  }
+  return soni;
+}
+
+// Yangi taxta: to'liq yechim yaratib, yagona yechim saqlanguncha raqam o'chiradi
+function yarat() {
+  do { yechim = null; yech(Array(cfg.n ** 2).fill(0), 1, true); } while (!yechim);
+  const toliq = yechim, t = toliq.slice();
+  let qolgan = t.length;
+  for (const i of aralash([...t.keys()])) {
+    if (qolgan <= cfg.soni) break;
+    const eski = t[i];
+    t[i] = 0;
+    if (yech(t.slice(), 2, false) === 1) qolgan--; else t[i] = eski;
+  }
+  yechim = toliq;
+  return t;
+}
+
+const kalit = () => "nysudoku-" + tur;
+function saqla() { try { localStorage.setItem(kalit(), JSON.stringify({ asl, taxta, yechim })); } catch (e) {} }
+
+function turTanla(nom, yangidan = false) {
+  tur = nom;
+  cfg = TURLAR[tur];
+  qoshnilar = qoshniTuz(cfg);
+  let s = null;
+  if (!yangidan) try { s = JSON.parse(localStorage.getItem(kalit())); } catch (e) {}
+  const togri = a => Array.isArray(a) && a.length === cfg.n ** 2 && a.every(v => Number.isInteger(v) && v >= 0 && v <= cfg.n);
+  if (s && togri(s.asl) && togri(s.taxta) && togri(s.yechim)) ({ asl, taxta, yechim } = s);
+  else {
+    if (tur === "klassik" && !yangidan) { asl = TOPSHIRIQ.slice(); yechim = null; yech(asl.slice(), 1, false); }
+    else asl = yarat();
+    taxta = asl.slice();
+  }
+  tanlangan = Math.max(0, asl.indexOf(0));
+  qur();
+  saqla();
+  chiz();
+  $("qoida").textContent = cfg.qoida;
+  if (yechildi()) xabar("Yangi yilingiz bilan! Sudoku yechildi 🎉", "yutuq");
+  else xabar("Bo'sh katakni tanlang va to'ldiring.");
+}
+
+// Taxta, raqam tugmalari va turlarni ekranga qo'yish
+function qur() {
+  const n = cfg.n;
+  document.querySelectorAll("#turlar button").forEach(b => b.setAttribute("aria-pressed", b.dataset.tur === tur));
+  for (const el of [$("taxta"), $("raqamlar")]) el.style.setProperty("--n", n);
+  $("taxta").style.setProperty("--shrift", n === 4 ? "38px" : n === 6 ? "30px" : "clamp(16px,5.4vw,25px)");
+  $("taxta").replaceChildren();
+  kataklar = asl.map((v, i) => {
+    const q = Math.floor(i / n), u = i % n, k = document.createElement("input");
+    k.id = "k" + i; k.readOnly = true; k.inputMode = "none";
+    k.setAttribute("aria-label", `${q + 1}-qator, ${u + 1}-ustun`);
+    k.classList.toggle("asl", v !== 0);
+    k.classList.toggle("ong", (u + 1) % cfg.bu === 0 && u < n - 1);
+    k.classList.toggle("past", (q + 1) % cfg.bq === 0 && q < n - 1);
+    k.classList.toggle("chet", u === n - 1);
+    k.classList.toggle("tag", q === n - 1);
+    k.classList.toggle("diag", cfg.diag && (q === u || q + u === n - 1));
+    k.addEventListener("focus", () => { tanlangan = i; chiz(); });
+    $("taxta").append(k);
+    return k;
+  });
+  $("raqamlar").replaceChildren(...Array.from({ length: n }, (_, i) => {
+    const b = document.createElement("button");
+    b.textContent = korinish(i + 1);
+    b.onclick = () => qoy(i + 1);
+    return b;
+  }));
+}
+
+const korinish = v => !v ? "" : belgili ? BELGILAR[v - 1] : String(v);
+const ziddiyat = i => taxta[i] !== 0 && qoshnilar[i].some(j => taxta[j] === taxta[i]);
+const yechildi = () => taxta.every((v, i) => v && !ziddiyat(i));
+
+function chiz() {
+  const tv = taxta[tanlangan], yaqin = new Set(qoshnilar[tanlangan]);
+  kataklar.forEach((k, i) => {
+    k.value = korinish(taxta[i]);
+    k.classList.toggle("tanlangan", i === tanlangan);
+    k.classList.toggle("yaqin", yaqin.has(i));
+    k.classList.toggle("bir", taxta[i] !== 0 && taxta[i] === tv);
+    k.classList.toggle("xato", ziddiyat(i));
+  });
+  // Archa chiroqlari to'ldirilgan to'g'ri kataklarga qarab yonadi
+  const jami = asl.filter(v => !v).length;
+  const tayyor = asl.filter((v, i) => !v && taxta[i] && !ziddiyat(i)).length;
+  const chiroq = $("chiroqlar").children;
+  const yonsin = Math.floor(tayyor / jami * chiroq.length);
+  [...chiroq].forEach((c, i) => c.classList.toggle("yondi", i < yonsin));
+  $("yulduz").classList.toggle("yondi", yechildi());
+}
+
+function xabar(matn, t = "") { $("xabar").textContent = matn; $("xabar").className = t; }
+
+function qoy(v) {
+  if (asl[tanlangan]) return xabar("Xato: Bu katak boshlang'ich raqam, o'zgartirib bo'lmaydi!", "xato");
+  const oldin = yechildi();
+  taxta[tanlangan] = v;
+  saqla();
+  chiz();
+  if (yechildi()) { xabar("Yangi yilingiz bilan! Sudoku yechildi 🎉", "yutuq"); if (!oldin) salyut(); }
+  else if (ziddiyat(tanlangan)) xabar("Xato: Bu raqam Sudoku qoidasini buzadi!", "xato");
+  else xabar(v ? "Ajoyib, davom eting! ✨" : "Katak o'chirildi.");
+}
+
+$("ochir").onclick = () => qoy(0);
+$("maslahat").onclick = () => {
+  const notogri = i => taxta[i] !== yechim[i];
+  const i = notogri(tanlangan) ? tanlangan : taxta.findIndex((_, j) => notogri(j));
+  if (i < 0) return xabar("Hamma katak to'g'ri to'ldirilgan.");
+  tanlangan = i;
+  qoy(yechim[i]);
+  if (!yechildi()) xabar(`Qorbobodan sovg'a: ${Math.floor(i / cfg.n) + 1}-qator, ${i % cfg.n + 1}-ustunga ${korinish(yechim[i])}`);
+};
+
+// O'yinni o'chiradigan tugmalar ikki marta bosiladi
+let kutilgan = "", vaqt = 0;
+function tasdiqla(id, ish) {
+  const ozgargan = taxta.some((v, i) => v !== asl[i]) && !yechildi();
+  if (ozgargan && (kutilgan !== id || Date.now() - vaqt > 3000)) {
+    kutilgan = id; vaqt = Date.now();
+    return xabar("Yozganlaringiz o'chadi. Tasdiqlash uchun yana bir marta bosing.");
+  }
+  kutilgan = "";
+  ish();
+}
+$("yangi").onclick = () => tasdiqla("yangi", () => turTanla(tur, true));
+$("qayta").onclick = () => tasdiqla("qayta", () => { taxta = asl.slice(); saqla(); chiz(); xabar("O'yin qaytadan boshlandi."); });
+
+$("belgi").onclick = e => {
+  belgili = !belgili;
+  e.currentTarget.setAttribute("aria-pressed", belgili);
+  [...$("raqamlar").children].forEach((b, i) => b.textContent = korinish(i + 1));
+  $("taxta").classList.toggle("belgili", belgili);
+  chiz();
+};
+
+for (const [k, v] of Object.entries(TURLAR)) {
+  const b = document.createElement("button");
+  b.textContent = v.nom; b.dataset.tur = k;
+  b.onclick = () => turTanla(k);
+  $("turlar").append(b);
+}
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const n = cfg.n, yol = { ArrowUp: -n, ArrowDown: n, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (yol) { e.preventDefault(); tanlangan = (tanlangan + yol + n * n) % (n * n); kataklar[tanlangan].focus(); }
+  else if (/^[0-9]$/.test(e.key) && +e.key <= n) qoy(+e.key);
+  else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); qoy(0); }
+});
+
+// Bezaklar: girlyanda, archa chiroqlari, yangi yilgacha sanoq
+for (let i = 0; i < 16; i++) {
+  const l = document.createElement("i");
+  l.style.setProperty("--c", RANGLAR[i % 4]);
+  l.style.animationDelay = (i % 4) * 0.4 + "s";
+  $("girlyanda").append(l);
+}
+[[34,100],[64,100],[48,88],[80,104],[20,104],[58,74],[38,72],[50,58],[68,88],[32,88],[40,46],[60,46],[50,34],[50,102]].forEach(([x, y], i) => {
+  const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", 4);
+  c.setAttribute("class", "chiroq");
+  c.style.setProperty("--c", RANGLAR[i % 4]);
+  $("chiroqlar").append(c);
+});
+(function sanoq() {
+  const h = new Date(), bugun = new Date(h.getFullYear(), h.getMonth(), h.getDate());
+  const kun = Math.round((new Date(h.getFullYear() + 1, 0, 1) - bugun) / 864e5);
+  $("sanoq").textContent = h.getMonth() === 0 && h.getDate() <= 7 ? "Yangi yil muborak! 🎊" : `Yangi yilgacha ${kun} kun qoldi`;
+})();
+
+// Qor va salyut
+const cv = $("qorlar"), cx = cv.getContext("2d");
+const tinch = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let qorBor = !tinch, uchqun = [];
+const parcha = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.5, f: Math.random() * 6 }));
+function olcham() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener("resize", olcham); olcham();
+function salyut() {
+  if (tinch) return;
+  for (let p = 0; p < 4; p++) {
+    const x = cv.width * (0.15 + Math.random() * 0.7), y = cv.height * (0.15 + Math.random() * 0.4);
+    for (let i = 0; i < 40; i++) {
+      const a = i / 40 * Math.PI * 2, t = 1.5 + Math.random() * 3;
+      uchqun.push({ x, y, dx: Math.cos(a) * t, dy: Math.sin(a) * t, umr: 80 + Math.random() * 30, rang: RANGLAR[p] });
+    }
+  }
+}
+(function kadr(ms) {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  if (qorBor) {
+    cx.fillStyle = "rgba(255,255,255,.65)";
+    for (const s of parcha) {
+      s.y = (s.y + s.r * 0.0004) % 1;
+      cx.beginPath();
+      cx.arc(s.x * cv.width + Math.sin((ms || 0) / 1000 + s.f) * 10, s.y * cv.height, s.r, 0, 7);
+      cx.fill();
+    }
+  }
+  uchqun = uchqun.filter(u => u.umr-- > 0);
+  for (const u of uchqun) {
+    u.x += u.dx; u.y += u.dy; u.dy += 0.04;
+    cx.fillStyle = u.rang;
+    cx.fillRect(u.x, u.y, 3, 3);
+  }
+  requestAnimationFrame(kadr);
+})();
+$("qorTugma").setAttribute("aria-pressed", qorBor);
+$("qorTugma").onclick = e => { qorBor = !qorBor; e.currentTarget.setAttribute("aria-pressed", qorBor); };
+
+turTanla("klassik");
+</script>
